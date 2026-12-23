@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#111111">
+<meta name="description" content="Controle do mês, metas e caixinhas. Os dados ficam só no seu celular.">
+<title>Cofre 2027</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+@font-face{font-family:"Hanken Grotesk";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/hanken-400.woff2) format("woff2")}
+@font-face{font-family:"Hanken Grotesk";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/hanken-500.woff2) format("woff2")}
+@font-face{font-family:"Hanken Grotesk";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/hanken-600.woff2) format("woff2")}
+@font-face{font-family:"Hanken Grotesk";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/hanken-700.woff2) format("woff2")}
+@font-face{font-family:"Hanken Grotesk";font-style:normal;font-weight:800;font-display:swap;src:url(fonts/hanken-800.woff2) format("woff2")}
+</style>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121211);--ink:light-dark(#111111,#f2f2ee);--mute:light-dark(#5e5e5a,#a3a39d);--plane:light-dark(#e6e6e2,#2c2c2a);--soft:light-dark(#f4f4f1,#1c1c1b);--line:light-dark(#e2e2de,#30302d);--y:#ffe600;--ok:light-dark(#1f7a3a,#5fd18a);--bad:light-dark(#c62617,#ff7466);--warn:light-dark(#8a5a00,#f2c14e);--hero:light-dark(#111111,#0a0a09);--heroLine:light-dark(#111111,#2c2c2a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-weight:700;line-height:1.1;margin:0;letter-spacing:-.01em}
+h2{font-size:clamp(26px,6vw,34px)}h3{font-size:18px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+a{color:inherit}
+.num{font-variant-numeric:tabular-nums}
+.mute{color:var(--mute)}
+.small{font-size:14px}
+.wrap{max-width:720px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left)) 140px max(16px,env(safe-area-inset-right))}
+section.view{display:none;padding-top:14px}section.view.on{display:block}
+.card{background:var(--soft);border-radius:20px;padding:18px}
+.stack>*+*{margin-top:14px}
+.row{display:flex;align-items:center;gap:10px}
+.between{justify-content:space-between}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:0;background:var(--ink);color:var(--bg);font-weight:600}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--ink)}
+.btn.sm{min-height:38px;padding:0 12px;font-size:14px}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--plane)}
+.plus{color:var(--ok)}.minus{color:var(--bad)}
+.track{height:10px;border-radius:5px;background:var(--plane);overflow:hidden;margin-top:8px}
+.track i{display:block;height:100%;background:var(--ink);border-radius:5px;transition:width .5s}
+.track i.over{background:var(--bad)}.track i.done{background:var(--ok)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{min-height:38px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:transparent;font-size:14px;font-weight:500}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.inp{width:100%;min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.list li:last-child{border-bottom:0}
+.list li[data-id]{cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:max(10px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));border-bottom:1px solid var(--line)}
+header.top .in{max-width:720px;margin:0 auto;display:flex;align-items:center;gap:10px;min-height:44px}
+.brand{font-weight:800;font-size:19px;letter-spacing:-.02em}
+.brand span{background:var(--y);color:#111;padding:0 6px;border-radius:6px;margin-left:4px}
+.sync{width:9px;height:9px;border-radius:50%;background:var(--plane);flex:none}
+.sync.ok{background:var(--ok)}.sync.bad{background:var(--bad)}
+.monthsel{margin-left:auto;display:flex;align-items:center;gap:4px}
+.monthsel[hidden]{display:none}
+.monthsel button{width:44px;height:44px;border:0;border-radius:12px;background:var(--soft);font-size:20px}
+.monthsel span{min-width:92px;text-align:center;font-weight:700}
+.hello{margin-left:auto;font-size:14px;color:var(--mute)}
+#banner{padding:10px 0 0}
+</style>
+<header class="top"><div class="in">
+  <span class="sync" id="sync" title="Sincronização"></span>
+  <span class="brand">Cofre<span>2027</span></span>
+  <span class="hello" id="hello"></span>
+  <div class="monthsel" id="monthsel" hidden><button id="mPrev" aria-label="Mês anterior">‹</button><span id="mLabel" class="num">—</span><button id="mNext" aria-label="Próximo mês">›</button></div>
+</div></header>
+
+<div class="wrap">
+<div id="banner" class="small mute" hidden></div>
+
+<!-- ============ INÍCIO ============ -->
+<style>
+.hero{background:var(--hero);color:#f4f4f0;border-radius:26px;padding:20px;border:1px solid var(--heroLine)}
+.hero .k{color:#a3a39d;font-size:13px;line-height:1.3}
+.heroTop{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:center}
+@media (min-width:560px){.heroTop{grid-template-columns:230px minmax(0,1fr)}}
+.ring{width:100%;max-width:240px;margin:0 auto;display:block}
+.hstats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 14px}
+.hstats b{display:block;font-size:21px;font-weight:700;color:#fff;letter-spacing:-.01em;line-height:1.2;margin-top:2px}
+.hstats .y{color:var(--y)}
+.hnote{grid-column:1/-1;font-size:13px;color:#a3a39d;border-top:1px solid #2c2c2a;padding-top:12px}
+.curveWrap{position:relative;margin-top:18px;border-top:1px solid #2c2c2a;padding-top:14px}
+.curveHead{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.curveHead b{font-size:16px}
+#curve{margin-top:6px;touch-action:pan-y}
+#curve svg{display:block}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:#a3a39d;margin-top:8px}
+.sw{display:inline-block;width:18px;height:0;border-top:3px solid var(--y);vertical-align:middle;margin-right:6px}
+.sw.d{border-top:2px dashed #f4f4f0}.sw.a{height:10px;border:0;background:#34342f;border-radius:2px}
+.tip{position:absolute;pointer-events:none;background:#f4f4f0;color:#111;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.35;white-space:nowrap;display:none;z-index:2;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.metaMes{border-radius:22px;padding:18px;background:var(--y);color:#111}
+.metaMes .bar{height:12px;border-radius:6px;background:rgba(0,0,0,.14);overflow:hidden;margin:12px 0 8px}
+.metaMes .bar i{display:block;height:100%;background:#111;border-radius:6px;transition:width .6s}
+.metaMes b{font-size:clamp(32px,9vw,46px);line-height:1;letter-spacing:-.03em;font-weight:800}
+.streak{display:flex;gap:3px;align-items:center;flex:none}
+.streak i{width:11px;height:11px;border-radius:3px;background:rgba(0,0,0,.14)}
+.streak i.on{background:#111}.streak i.no{background:transparent;border:2px solid rgba(0,0,0,.35)}
+.alerts{list-style:none;margin:0;padding:0}
+.alerts li{display:flex;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
+.alerts li:last-child{border-bottom:0}
+.dot{width:10px;height:10px;border-radius:50%;margin-top:7px;flex:none;background:var(--mute)}
+.dot.bad{background:var(--bad)}.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.info{background:var(--ink)}
+.steps{list-style:none;margin:0;padding:0}
+.steps li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
+.steps li:last-child{border-bottom:0}
+.chk{width:28px;height:28px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;font-size:14px;font-weight:700;background:transparent;padding:0}
+.chk.on{background:var(--ink);color:var(--bg)}
+.pots{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.pot{background:var(--soft);border-radius:18px;padding:14px}
+.pot .v{font-size:23px;font-weight:700;letter-spacing:-.02em}
+</style>
+<section class="view" id="v-inicio">
+  <div class="stack">
+    <div class="card" id="installBar" hidden><div class="row between" style="gap:12px"><span><b>Instale o Cofre no celular</b><br><span class="small mute">Ícone na gaveta de apps, tela cheia e funciona sem internet.</span></span><button class="btn" id="btnInstallTop">Instalar</button></div></div>
+    <div class="card" id="setup" hidden style="border:2px solid var(--ink)"><h3>Falta configurar o Cofre</h3><p class="small" style="margin:8px 0 0">Abra o link de configuração que você recebeu: ele preenche renda, contas e metas de uma vez. Ou preencha em Mais, na parte de Ajustes.</p></div>
+    <div class="hero">
+      <div class="heroTop">
+        <svg class="ring" id="ring" viewBox="0 0 240 240" role="img" aria-label="Meta de 2027"></svg>
+        <div class="hstats" id="hstats"></div>
+      </div>
+      <div class="curveWrap">
+        <div class="curveHead"><b>Sua curva de 2027</b><span class="k">toque no gráfico</span></div>
+        <div id="curve"></div>
+        <div class="legend"><span><i class="sw"></i>Real</span><span><i class="sw d"></i>Meta do mês</span><span><i class="sw a"></i>Se guardar toda a sobra</span></div>
+        <div class="tip" id="tip"></div>
+      </div>
+    </div>
+    <div class="metaMes" id="metaMes">
+      <div class="row between"><b style="font-size:16px;letter-spacing:0;white-space:nowrap" id="mmTitle">Meta do mês</b><div class="streak" id="mmStreak" aria-label="Meses de 2027"></div></div>
+      <div class="row" style="align-items:baseline;gap:8px;margin-top:10px;flex-wrap:wrap"><b class="num" id="mmVal">R$ 0</b><span class="num" id="mmOf"></span></div>
+      <div class="bar"><i id="mmBar" style="width:0%"></i></div>
+      <div class="small" id="mmMsg"></div>
+    </div>
+    <div class="card"><h3>Alertas</h3><ul class="alerts" id="alerts"></ul></div>
+    <div class="card"><h3 id="stepsTitle">Roteiro do mês</h3><ul class="steps" id="steps"></ul></div>
+    <div><div class="row between" style="margin-bottom:10px"><h3>Onde está cada dinheiro</h3><button class="btn ghost sm" id="btnConferir">Conferir saldos</button></div><div class="pots" id="pots"></div></div>
+    <div class="card"><div class="row between"><h3>Últimos lançamentos</h3><a href="#mes" class="small">Ver o mês</a></div><ul class="list" id="ultimos"></ul></div>
+  </div>
+</section>
+
+<!-- ============ MÊS ============ -->
+<style>
+.sum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sum div{background:var(--soft);border-radius:18px;padding:14px}
+.sum b{display:block;font-size:23px;font-weight:700;letter-spacing:-.02em}
+.grp{padding:14px 0;border-bottom:1px solid var(--line)}
+.grp:last-child{border-bottom:0}
+.grp .it{padding:8px 0 0 12px}
+.grp .it .track{height:6px;margin-top:5px}
+</style>
+<section class="view" id="v-mes">
+  <div class="stack">
+    <h2 id="mesTitle">Mês</h2>
+    <div class="sum" id="mesSum"></div>
+    <div class="card" id="corridas" hidden></div>
+    <div class="card"><h3>Orçamento por item</h3><div id="cats"></div></div>
+    <div class="card"><div class="row between" style="flex-wrap:wrap;gap:10px"><h3>Lançamentos</h3><div class="chips" id="filtros"></div></div><ul class="list" id="mesList"></ul></div>
+  </div>
+</section>
+
+<!-- ============ METAS ============ -->
+<style>
+.goal{padding:14px 0;border-bottom:1px solid var(--line)}
+.goal:last-child{border-bottom:0}
+.goal .track{height:12px}
+.sim{background:var(--soft);border-radius:20px;padding:18px}
+.sim input[type=range]{width:100%;accent-color:#111;height:44px}
+.simOut{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:6px}
+.simOut b{display:block;font-size:20px;font-weight:700}
+@media (max-width:440px){.simOut{grid-template-columns:minmax(0,1fr)}}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+.badge{border-radius:16px;padding:14px;border:1.5px dashed var(--line);min-height:96px;display:flex;flex-direction:column;justify-content:space-between;gap:8px}
+.badge b{font-size:15px;line-height:1.25}
+.badge.on{background:var(--hero);color:#f4f4f0;border:1.5px solid var(--heroLine)}
+.badge.on .mk{background:var(--y);color:#111}
+.mk{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;background:var(--plane);color:var(--mute)}
+</style>
+<section class="view" id="v-metas">
+  <div class="stack">
+    <h2>Metas</h2>
+    <div class="sim">
+      <div class="row between"><h3>E se eu guardar…</h3><b class="num" id="simVal" style="font-size:22px">R$ 3.000</b></div>
+      <input type="range" id="simRange" min="500" max="6000" step="100" value="3000" aria-label="Quanto guardar por mês">
+      <p class="small mute" id="simText" style="margin:0 0 8px"></p>
+      <div class="simOut" id="simOut"></div>
+    </div>
+    <div class="card" id="goals"></div>
+    <div class="card"><div class="row between"><h3>Conquistas</h3><span class="small mute" id="badgeCount"></span></div><div class="badges" id="badges"></div></div>
+  </div>
+</section>
+
+<!-- ============ PLANO ============ -->
+<style>
+.prow{display:grid;grid-template-columns:44px minmax(0,1fr) 88px;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.prow:last-child{border-bottom:0}
+.pbar{position:relative;height:22px;border-radius:6px;background:var(--plane);overflow:hidden}
+.pbar i{position:absolute;inset:0 auto 0 0;background:var(--ink);border-radius:6px}
+.pbar i.neg{background:var(--bad)}
+.pbar em{position:absolute;top:0;bottom:0;width:3px;background:var(--y);box-shadow:0 0 0 1px #111}
+.pbar u{position:absolute;inset:6px auto 6px 0;background:var(--ok);border-radius:4px}
+.lines{list-style:none;margin:8px 0 0;padding:0}
+.lines li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:7px 0}
+.lines li.h{font-weight:700;border-top:1px solid var(--line);padding-top:12px;margin-top:4px}
+.lines li.h:first-child{border-top:0;margin-top:0}
+.lines li.s{padding-left:12px}
+.scen{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.scen div{background:var(--bg);border-radius:14px;padding:12px}
+.scen b{display:block;font-size:20px;font-weight:700;white-space:nowrap}
+</style>
+<section class="view" id="v-plano">
+  <div class="stack">
+    <h2>Plano de 2027</h2>
+    <div class="card">
+      <label for="cfgContrato" class="small mute" id="contratoLabel">Até quando a renda PJ dura</label>
+      <select id="cfgContrato" class="inp" style="margin-top:4px"></select>
+      <p class="small" id="planoNote" style="margin:10px 0 0"></p>
+    </div>
+    <div class="card"><h3>Se a renda cair</h3><div class="scen" id="scen"></div><p class="small mute" style="margin:10px 0 0" id="scenNote"></p></div>
+    <div class="card">
+      <div class="row between small mute"><span>Mês</span><span>Sobra pelo plano · guardado</span><span>Sobra</span></div>
+      <div id="plano"></div>
+      <p class="small mute" style="margin:10px 0 0">Barra preta: o que sobra pelo plano. Verde: o que você já guardou. Traço amarelo: a meta de R$ 3.000.</p>
+    </div>
+    <div class="card"><div class="row between"><h3>Para onde vai o dinheiro</h3><span class="num" style="font-weight:700" id="custoTot"></span></div><ul class="lines" id="custoLines"></ul></div>
+    <div class="card"><h3>De onde vem o dinheiro</h3><ul class="lines" id="rendaLines"></ul></div>
+  </div>
+</section>
+
+<!-- ============ MAIS ============ -->
+<style>
+.rules{margin:8px 0 0;padding-left:20px}.rules li{margin:7px 0}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.form label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+@media (max-width:440px){.form{grid-template-columns:minmax(0,1fr)}#ajustes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.late{color:var(--bad)}
+.todo li{grid-template-columns:30px minmax(0,1fr)}
+</style>
+<section class="view" id="v-mais">
+  <div class="stack">
+    <h2>Pendências e ajustes</h2>
+    <div class="card"><div class="row between"><h3>Pendências</h3><span class="small mute" id="todoCount"></span></div><ul class="steps todo" id="todo"></ul></div>
+    <div class="card"><h3>Regras de ouro</h3><ol class="rules" id="rules"></ol></div>
+    <div class="card"><h3>Onde fica cada caixinha</h3><ul class="list" id="ondeGuardar"></ul>
+      <p class="small mute" style="margin:8px 0 0" id="notaCx" hidden></p></div>
+    <div class="card"><h3>Ajustes</h3><form class="form" id="ajustes" style="margin-top:12px"></form></div>
+    <div class="card"><h3>Seus dados</h3>
+      <p class="small" style="margin:8px 0 0">Tudo fica guardado só neste celular, sem conta e sem servidor. Se o app for desinstalado ou os dados do Chrome forem apagados, só o backup traz tudo de volta.</p>
+      <p class="small mute" id="lastBackup" style="margin:8px 0 0"></p>
+      <div class="row" style="flex-wrap:wrap;margin-top:12px"><button class="btn sm" id="btnBackup">Salvar backup</button><button class="btn ghost sm" id="btnRestore">Restaurar backup</button></div>
+      <div class="row" style="flex-wrap:wrap;margin-top:10px"><button class="btn ghost sm" id="btnCsv">Baixar lançamentos (CSV)</button><button class="btn ghost sm" id="btnCopy">Copiar lançamentos</button></div>
+      <input type="file" id="fileRestore" accept=".json,application/json" hidden></div>
+    <div class="card"><h3>App no celular</h3><p class="small" id="installTxt" style="margin:8px 0 0"></p><button class="btn" id="btnInstall" hidden style="margin-top:10px">Instalar o Cofre</button></div>
+  </div>
+</section>
+</div>
+
+<!-- ============ NAV + FAB ============ -->
+<style>
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs .in{max-width:720px;margin:0 auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+nav.tabs a{min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:var(--mute);text-decoration:none;font-size:12px;font-weight:600}
+nav.tabs a svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav.tabs a.on{color:var(--ink)}
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(74px + env(safe-area-inset-bottom));z-index:7;height:58px;padding:0 22px;border-radius:18px;border:0;background:var(--ink);color:var(--bg);font-weight:700;font-size:17px;box-shadow:0 10px 28px rgba(0,0,0,.28)}
+.fab b{color:var(--y);font-size:22px;margin-right:6px;font-weight:800}
+@media (min-width:760px){.fab{right:calc(50% - 344px)}}
+</style>
+<nav class="tabs" aria-label="Seções"><div class="in">
+  <a href="#inicio" data-v="inicio"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Início</a>
+  <a href="#mes" data-v="mes"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Mês</a>
+  <a href="#metas" data-v="metas"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>Metas</a>
+  <a href="#plano" data-v="plano"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Plano</a>
+  <a href="#mais" data-v="mais"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg>Mais</a>
+</div></nav>
+<button class="fab" id="fab"><b>+</b>Lançar</button>
+
+<!-- ============ SHEET ============ -->
+<style>
+.scrim{position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.5);display:none}
+.scrim.on{display:block}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--bg);border-radius:24px 24px 0 0;max-height:92vh;overflow:auto;padding:18px max(16px,env(safe-area-inset-left)) calc(20px + env(safe-area-inset-bottom));transform:translateY(105%);visibility:hidden;transition:transform .25s ease,visibility 0s .25s}
+.sheet.on{transform:none;visibility:visible;transition:transform .25s ease}
+.sheet .in{max-width:560px;margin:0 auto}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;background:var(--soft);border-radius:14px;padding:4px}
+.seg button{min-height:46px;border:0;border-radius:11px;background:transparent;font-weight:700;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.big{width:100%;border:0;background:transparent;font-size:46px;font-weight:800;letter-spacing:-.03em;padding:6px 0;border-bottom:3px solid var(--ink);border-radius:0}
+.big:focus{outline:none;border-color:var(--y)}
+.fl{display:block;font-size:13px;color:var(--mute);margin:16px 0 6px}
+.warnbox{background:var(--soft);border-left:4px solid var(--bad);border-radius:10px;padding:12px;font-size:15px}
+.fxrow{display:grid;grid-template-columns:28px minmax(0,1fr) 120px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.fxrow input[type=checkbox]{width:22px;height:22px;accent-color:#111}
+.toast{position:fixed;left:16px;right:16px;margin:0 auto;max-width:520px;bottom:calc(146px + env(safe-area-inset-bottom));z-index:12;background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 16px;display:none;gap:14px;align-items:center;justify-content:space-between;font-weight:500;box-shadow:0 10px 28px rgba(0,0,0,.25)}
+.toast.on{display:flex}
+.toast button{border:0;background:transparent;color:var(--y);font-weight:800;min-height:36px}
+.confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:20}
+</style>
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle">
+  <div class="in">
+    <div class="row between"><h3 id="shTitle">Novo lançamento</h3><button class="btn ghost sm" id="shClose">Fechar</button></div>
+    <form id="lf" style="margin-top:14px">
+      <div class="seg" id="tipoSeg" role="group" aria-label="Tipo">
+        <button type="button" data-t="recebi">Recebi</button><button type="button" data-t="guardei">Guardei</button><button type="button" data-t="tirei">Tirei</button><button type="button" data-t="paguei">Paguei</button>
+      </div>
+      <label class="fl" for="f-valor">Valor</label>
+      <input class="big num" id="f-valor" inputmode="decimal" placeholder="0,00" autocomplete="off">
+      <span class="fl" id="optLabel">De onde</span>
+      <div class="chips" id="opts"></div>
+      <div id="tirarBox" hidden>
+        <label class="fl" for="f-motivo">Por que precisou tirar?</label>
+        <div class="chips" id="motivos" style="margin-bottom:8px"></div>
+        <input class="inp" id="f-motivo" placeholder="Escreva o motivo">
+        <div class="warnbox" style="margin-top:10px">Reserva é para emergência de verdade. Se der para esperar até amanhã, espere. O que sair hoje volta no próximo dia 10.</div>
+      </div>
+      <div class="form" style="margin-top:4px">
+        <div><label class="fl" for="f-data">Data</label><input class="inp" type="date" id="f-data"></div>
+        <div><label class="fl" for="f-nota">Observação</label><input class="inp" id="f-nota" placeholder="Opcional"></div>
+      </div>
+      <div class="row" style="margin-top:18px"><button class="btn" type="submit" style="flex:1;min-height:52px">Salvar</button><button class="btn ghost" type="button" id="fDel" hidden>Excluir</button></div>
+    </form>
+    <form id="cf" hidden style="margin-top:14px">
+      <p class="mute small" style="margin:0 0 6px" id="cfTxt">Abra o banco e digite o saldo de cada caixinha. O app registra a diferença: rendimento ou algo que ficou sem lançar.</p>
+      <div id="cfFields"></div>
+      <button class="btn" type="submit" style="width:100%;margin-top:16px;min-height:52px">Salvar saldos</button>
+    </form>
+    <form id="ff" hidden style="margin-top:14px">
+      <p class="mute small" style="margin:0 0 6px">Marque o que já saiu da conta e confira os valores.</p>
+      <div id="ffRows"></div>
+      <label class="fl" for="ff-data">Data</label><input class="inp" type="date" id="ff-data">
+      <button class="btn" type="submit" style="width:100%;margin-top:16px;min-height:52px">Lançar as marcadas</button>
+    </form>
+    <form id="impf" hidden style="margin-top:14px">
+      <div id="impTxt" class="small"></div>
+      <div class="row" style="margin-top:18px"><button class="btn" type="submit" style="flex:1;min-height:52px" id="impOk">Importar</button><button class="btn ghost" type="button" id="impNo">Cancelar</button></div>
+    </form>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"><span id="toastMsg"></span><button id="toastUndo" hidden>Desfazer</button></div>
+
+<script src="app.js" defer></script>
+</body>
+</html>
