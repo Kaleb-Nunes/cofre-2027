@@ -665,23 +665,41 @@ function pedirImport(texto, botao, acao) { mode('impf', 'Confirmar'); $('impTxt'
 $('impf').onsubmit = e => { e.preventDefault(); show(false); const a = impAcao; impAcao = null; if (a) a(); };
 $('impNo').onclick = () => { impAcao = null; show(false); };
 
-/* configuração por link: #config=<base64url do JSON>. O trecho depois do # não sai do aparelho. */
-function lerConfigDaUrl() {
-  const h = location.hash;
-  if (!h.startsWith('#config=')) return false;
-  history.replaceState(null, '', location.pathname + location.search + '#inicio');
+/* configuração por link. Nada pessoal fica no código nem no repositório:
+   os dados vêm no trecho depois do # (que não sai do aparelho), comprimidos (#z=) ou não (#config=). */
+const b64u = s => Uint8Array.from(atob(String(s).trim().replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+async function decodificar(texto) {
+  const t = String(texto || '').trim();
+  const mz = t.match(/#z=([A-Za-z0-9_-]+)/), mc = t.match(/#config=([A-Za-z0-9_-]+)/);
+  let bytes;
+  if (mz) {
+    if (!('DecompressionStream' in window)) throw new Error('sem suporte');
+    const ds = new Blob([b64u(mz[1])]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    bytes = new Uint8Array(await new Response(ds).arrayBuffer());
+  } else if (mc) bytes = b64u(mc[1]);
+  else throw new Error('formato');
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+async function aplicarCodigo(texto) {
   let o = null;
-  try {
-    const b = atob(h.slice(8).replace(/-/g, '+').replace(/_/g, '/'));
-    o = JSON.parse(new TextDecoder().decode(Uint8Array.from(b, c => c.charCodeAt(0))));
-  } catch (e) { o = null; }
-  route();
-  if (!isObj(o) || o.versao !== 1) { toast('Esse link de configuração está incompleto. Copie o link inteiro.'); return true; }
-  pedirImport(`Usar a configuração${o.nome ? ` de ${o.nome}` : ''}? Ela preenche renda, contas, caixinhas, metas e pendências. Seus lançamentos continuam como estão.`, 'Usar configuração', () => {
+  try { o = await decodificar(texto); } catch (e) { o = null; }
+  if (!isObj(o) || o.versao !== 1) { toast('Link de configuração incompleto. Copie o link inteiro.'); return; }
+  const aplicar = () => {
     const antes = cfg;
     cfg = merge(DEF, o); cfg.feitos = {...(o.feitos || {}), ...(antes.feitos || {})}; cfg.checks = {...(o.checks || {}), ...(antes.checks || {})};
-    if (persist()) { renderAll(); toast('Configuração aplicada. Todo o app recalculou.'); }
-  });
+    if (persist()) { renderAll(); toast(`Pronto${o.nome ? ', ' + o.nome : ''}. Tudo configurado.`); }
+  };
+  if (!configurado()) aplicar();
+  else pedirImport(`Atualizar a configuração${o.nome ? ` de ${o.nome}` : ''}? Renda, contas, caixinhas, metas e pendências ficam iguais às do link. Seus lançamentos continuam como estão.`, 'Atualizar', aplicar);
+}
+document.querySelectorAll('form[data-codigo]').forEach(f => f.onsubmit = e => { e.preventDefault(); const inp = f.querySelector('input'); aplicarCodigo(inp.value); inp.value = ''; });
+
+function lerConfigDaUrl() {
+  const h = location.hash;
+  if (!h.startsWith('#z=') && !h.startsWith('#config=')) return false;
+  history.replaceState(null, '', location.pathname + location.search + '#inicio');
+  route();
+  aplicarCodigo(h);
   return true;
 }
 

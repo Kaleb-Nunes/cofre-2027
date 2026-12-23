@@ -6,7 +6,8 @@ Abrir: https://kaleb-nunes.github.io/cofre-2027/
 
 - **Android:** abra no Chrome → ⋮ → **Instalar app**. Ele vai para a gaveta de apps, abre em tela cheia e funciona sem internet.
 - **Os dados ficam só no celular** (localStorage). Nada vai para servidor, nem para este repositório.
-- **Configuração pessoal** entra por um link `#config=...` (o trecho depois do `#` não sai do aparelho) ou restaurando um backup. O código não tem dado pessoal.
+- **Configuração pessoal** entra por um link (`#z=...`, comprimido, ou `#config=...`), tocando nele ou colando no app. O trecho depois do `#` não sai do aparelho e nada pessoal fica neste repositório.
+- **Atualizar:** o app se atualiza sozinho quando abre com internet. Um link de configuração novo atualiza renda, contas e metas sem apagar os lançamentos.
 - **Backup:** Mais → Salvar backup, uma vez por mês. Sem backup, desinstalar o app ou limpar os dados do Chrome apaga tudo.
 
 ## Arquivos

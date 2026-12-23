@@ -129,7 +129,7 @@ header.top .in{max-width:720px;margin:0 auto;display:flex;align-items:center;gap
 <section class="view" id="v-inicio">
   <div class="stack">
     <div class="card" id="installBar" hidden><div class="row between" style="gap:12px"><span><b>Instale o Cofre no celular</b><br><span class="small mute">Ícone na gaveta de apps, tela cheia e funciona sem internet.</span></span><button class="btn" id="btnInstallTop">Instalar</button></div></div>
-    <div class="card" id="setup" hidden style="border:2px solid var(--ink)"><h3>Falta configurar o Cofre</h3><p class="small" style="margin:8px 0 0">Abra o link de configuração que você recebeu: ele preenche renda, contas e metas de uma vez. Ou preencha em Mais, na parte de Ajustes.</p></div>
+    <div class="card" id="setup" hidden style="border:2px solid var(--ink)"><h3>Falta configurar o Cofre</h3><p class="small" style="margin:8px 0 0">Toque no link de configuração que você recebeu, ou cole o link aqui. Ele preenche renda, contas, caixinhas e metas de uma vez.</p><form data-codigo class="row" style="margin-top:12px"><input class="inp" aria-label="Link de configuração" placeholder="Cole o link de configuração" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn" type="submit">Aplicar</button></form></div>
     <div class="hero">
       <div class="heroTop">
         <svg class="ring" id="ring" viewBox="0 0 240 240" role="img" aria-label="Meta de 2027"></svg>
@@ -265,7 +265,9 @@ header.top .in{max-width:720px;margin:0 auto;display:flex;align-items:center;gap
       <p class="small mute" id="lastBackup" style="margin:8px 0 0"></p>
       <div class="row" style="flex-wrap:wrap;margin-top:12px"><button class="btn sm" id="btnBackup">Salvar backup</button><button class="btn ghost sm" id="btnRestore">Restaurar backup</button></div>
       <div class="row" style="flex-wrap:wrap;margin-top:10px"><button class="btn ghost sm" id="btnCsv">Baixar lançamentos (CSV)</button><button class="btn ghost sm" id="btnCopy">Copiar lançamentos</button></div>
-      <input type="file" id="fileRestore" accept=".json,application/json" hidden></div>
+      <input type="file" id="fileRestore" accept=".json,application/json" hidden>
+      <form data-codigo class="row" style="margin-top:14px"><input class="inp" aria-label="Link de configuração" placeholder="Cole o link de configuração" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn ghost sm" type="submit">Atualizar</button></form>
+      <p class="small mute" style="margin:6px 0 0">Mudou renda ou contas no plano? Um link de configuração novo atualiza tudo. Seus lançamentos não são apagados.</p></div>
     <div class="card"><h3>App no celular</h3><p class="small" id="installTxt" style="margin:8px 0 0"></p><button class="btn" id="btnInstall" hidden style="margin-top:10px">Instalar o Cofre</button></div>
   </div>
 </section>
