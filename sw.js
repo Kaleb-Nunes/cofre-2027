@@ -1,6 +1,6 @@
 /* Cofre 2027 — cache offline.
    Guarda só os arquivos do próprio app. Os dados ficam no localStorage e nunca passam por aqui. */
-const CACHE = 'cofre-v3';
+const CACHE = 'cofre-v4';
 const CORE = [
   './', './index.html', './app.js', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './favicon.png',

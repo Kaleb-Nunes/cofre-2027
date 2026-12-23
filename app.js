@@ -71,8 +71,10 @@ const DEF = {
   pendencias: [], feitos: {}, checks: {}
 };
 const SAVE = ['reserva', 'trancado'];
-const VERSAO = '1.1.0';
+const VERSAO = '1.2.0';
 const NOVIDADES = [
+  'Movimento: o anel se desenha, os valores contam até o número certo, a curva do ano se traça e o ponto de hoje pulsa.',
+  'Brilho no painel, meta do mês que acende quando é batida e vibração ao salvar.',
   'Configuração guiada: qualquer pessoa monta o Cofre em 2 minutos, sem link.',
   'Contas do mês editáveis: adicione, renomeie ou remova sem perder os lançamentos.',
   '"Pode gastar hoje": quanto do dia a dia ainda cabe por dia até o fim do mês.',
@@ -183,6 +185,21 @@ function quando(falta, porMes) {
 const dataPara = (ref, dia) => { const t = TODAY(); return ym(ref) === ym(t) ? iso(t) : iso(new Date(ref.getFullYear(), ref.getMonth(), dia)); };
 const cenarioTxt = () => !temR2() ? 'plano atual' : cfg.renda.ultimoMes >= 12 ? `${contrato()} o ano todo` : cfg.renda.ultimoMes === 0 ? `sem ${contrato()}` : `${contrato()} até ${MESES[cfg.renda.ultimoMes - 1]}`;
 
+/* ================= movimento ================= */
+const REDUZ = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ant = {};
+const ease = k => 1 - Math.pow(1 - k, 3);
+function contar(el, de, ate, fmt, ms) {
+  if (!el) return;
+  fmt = fmt || R; ms = ms || 1100;
+  if (REDUZ || de === ate) { el.textContent = fmt(ate); return; }
+  const t0 = performance.now(), id = (el._anim = (el._anim || 0) + 1);
+  const f = now => { if (el._anim !== id) return; const k = Math.min(1, (now - t0) / ms); el.textContent = fmt(de + (ate - de) * ease(k)); if (k < 1) requestAnimationFrame(f); };
+  el.textContent = fmt(de); requestAnimationFrame(f);
+}
+const vibrar = p => { try { if (!REDUZ && navigator.vibrate) navigator.vibrate(p); } catch (e) {} };
+function reanimar(el, cls, ms) { if (!el || REDUZ) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); clearTimeout(el['_t' + cls]); el['_t' + cls] = setTimeout(() => el.classList.remove(cls), ms || 1600); }
+
 /* ================= início ================= */
 function drawRing() {
   const tot = Math.max(0, totalGuardado()), tr = Math.max(0, saldo('trancado')), ab = Math.max(0, saldo('reserva'));
@@ -194,15 +211,19 @@ function drawRing() {
   for (let i = 0; i < n; i++) {
     const a0 = st + i * (segA + gap);
     s += `<path d="${arc(a0, a0 + segA)}" fill="none" stroke="#2c2c2a" stroke-width="${sw}"/>`;
-    const p = (u0, u1, col) => { const lo = Math.max(i, u0), hi = Math.min(i + 1, u1); if (hi > lo) s += `<path d="${arc(a0 + segA * (lo - i), a0 + segA * (hi - i))}" fill="none" stroke="${col}" stroke-width="${sw}"/>`; };
+    const p = (u0, u1, col) => { const lo = Math.max(i, u0), hi = Math.min(i + 1, u1); if (hi > lo) s += `<path class="seg-fill" pathLength="1" style="animation-delay:${(lo * 0.16).toFixed(2)}s" d="${arc(a0 + segA * (lo - i), a0 + segA * (hi - i))}" fill="none" stroke="${col}" stroke-width="${sw}"/>`; };
     p(0, tf, '#9a9a94'); p(tf, af, '#ffe600');
   }
   const pct = cfg.metaAno > 0 ? Math.min(999, Math.round(tot / cfg.metaAno * 100)) : 0;
   s += `<text x="120" y="92" text-anchor="middle" font-size="13" fill="#a3a39d">Meta ${ANO}</text>`;
-  s += `<text x="120" y="130" text-anchor="middle" font-size="${tot >= 100000 ? 28 : 34}" font-weight="800" fill="#ffffff" letter-spacing="-1">${esc(R(tot))}</text>`;
+  s += `<text x="120" y="130" text-anchor="middle" font-size="${tot >= 100000 ? 28 : 34}" font-weight="800" fill="#ffffff" letter-spacing="-1" id="ringVal">${esc(R(tot))}</text>`;
   s += `<text x="120" y="154" text-anchor="middle" font-size="13" fill="#a3a39d">${cfg.metaAno > 0 ? 'de ' + esc(R(cfg.metaAno)) : 'defina a meta do ano'}</text>`;
   s += `<text x="120" y="180" text-anchor="middle" font-size="15" font-weight="700" fill="#ffe600">${pct}%</text>`;
+  const chave = `${tr.toFixed(2)}|${ab.toFixed(2)}|${cfg.metaAno}|${n}`, mudou = chave !== ant.ring;
+  if (!mudou && $('ring').firstChild) return;
+  $('ring').classList.toggle('ring-on', !REDUZ);
   $('ring').innerHTML = s;
+  if (mudou) { contar($('ringVal'), ant.tot ?? 0, tot, null, 1400); ant.ring = chave; ant.tot = tot; }
   $('ring').setAttribute('aria-label', `Guardado ${R(tot)} de ${R(cfg.metaAno)}, ${pct}%`);
 }
 function renderHero() {
@@ -229,7 +250,7 @@ function curveData() {
   return {labels: ['hoje'].concat(MES3), real, meta: meta1, pot};
 }
 let CV = null, curveW = 0;
-function drawCurve() {
+function drawCurve(forcar) {
   const host = $('curve'); if (!host) return;
   const W = Math.max(280, Math.round(host.clientWidth || 320)), H = 210, pl = 8, pr = 8, pt = 16, pb = 26;
   curveW = W;
@@ -239,16 +260,22 @@ function drawCurve() {
   const X = i => pl + i * (W - pl - pr) / 12, Y = v => pt + (1 - (v - minY) / (maxY - minY)) * (H - pt - pb);
   const line = arr => arr.map((v, i) => v == null ? '' : `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('');
   const base = Y(Math.max(minY, 0));
-  let s = `<path d="${line(d.pot)}L${X(12)} ${base}L${X(0)} ${base}Z" fill="#232321"/>`;
-  s += `<path d="${line(d.pot)}" fill="none" stroke="#4a4a46" stroke-width="1.5"/>`;
+  let s = `<defs><linearGradient id="gPot" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e2e2b"/><stop offset="1" stop-color="#161615"/></linearGradient><linearGradient id="gReal" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b8a400"/><stop offset="1" stop-color="#ffe600"/></linearGradient><filter id="brilhoReal" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
+  s += `<path class="c-pot" d="${line(d.pot)}L${X(12)} ${base}L${X(0)} ${base}Z" fill="url(#gPot)"/>`;
+  s += `<path class="c-pot" d="${line(d.pot)}" fill="none" stroke="#4a4a46" stroke-width="1.5"/>`;
   if (cfg.metaAno > 0) { const yy = Y(cfg.metaAno); s += `<line x1="${pl}" x2="${W - pr}" y1="${yy}" y2="${yy}" stroke="#ffe600" stroke-opacity=".45" stroke-dasharray="2 4"/><text x="${W - pr}" y="${yy - 6}" text-anchor="end" font-size="11" fill="#ffe600">${esc(Rk(cfg.metaAno))}</text>`; }
-  s += `<path d="${line(d.meta)}" fill="none" stroke="#f4f4f0" stroke-width="1.6" stroke-dasharray="5 5"/>`;
+  s += `<path class="c-meta" d="${line(d.meta)}" fill="none" stroke="#f4f4f0" stroke-width="1.6" stroke-dasharray="5 5"/>`;
   const pts = d.real.map((v, i) => v == null ? null : [X(i), Y(v)]).filter(Boolean);
-  if (pts.length > 1) s += `<path d="${pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('')}" fill="none" stroke="#ffe600" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>`;
-  if (pts.length) { const p = pts[pts.length - 1]; s += `<circle cx="${p[0]}" cy="${p[1]}" r="9" fill="#ffe600" fill-opacity=".22"/><circle cx="${p[0]}" cy="${p[1]}" r="5" fill="#ffe600"/>`; }
+  if (pts.length > 1) s += `<path d="${pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('')}" fill="none" stroke="url(#gReal)" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" class="c-real" pathLength="1" filter="url(#brilhoReal)"/>`;
+  if (pts.length) { const p = pts[pts.length - 1]; s += `<circle class="pulso" cx="${p[0]}" cy="${p[1]}" r="9" fill="#ffe600" fill-opacity=".35"/><circle class="pulso p2" cx="${p[0]}" cy="${p[1]}" r="9" fill="#ffe600" fill-opacity=".25"/><circle class="c-ponto" cx="${p[0]}" cy="${p[1]}" r="5" fill="#ffe600"/>`; }
   const narrow = W < 460;
   d.labels.forEach((l, i) => { if (narrow && i % 2) return; s += `<text x="${X(i)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === 12 ? 'end' : 'middle'}" font-size="11" fill="#8a8a85">${l}</text>`; });
   s += `<line id="hl" x1="0" x2="0" y1="${pt}" y2="${H - pb}" stroke="#f4f4f0" stroke-opacity=".5" visibility="hidden"/>`;
+  const chave = JSON.stringify([d.real, d.meta, d.pot, W, cfg.metaAno]), mudou = forcar || chave !== ant.curva;
+  if (!mudou && host.firstChild) return;
+  const soLargura = !forcar && ant.curva && JSON.stringify([d.real, d.meta, d.pot]) === JSON.stringify(JSON.parse(ant.curva).slice(0, 3));
+  ant.curva = chave;
+  host.classList.toggle('curva-on', !REDUZ && !soLargura);
   host.innerHTML = `<svg id="curveSvg" viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="Curva do dinheiro guardado em ${ANO}">${s}</svg>`;
   CV = {d, X, W};
 }
@@ -338,7 +365,8 @@ function renderInicio() {
   const t = TODAY(), cur = first(t), ref = cur < JAN ? JAN : cur, m = mes(ref), metaM = metaDoMes(ref), nm = MESES[ref.getMonth()];
   $('hello').textContent = cur < JAN ? `Faltam ${dias(JAN, t)} dias para ${ANO}` : `${cap(nm)} de ${ANO}`;
   $('mmTitle').textContent = `Meta de ${nm}`;
-  $('mmVal').textContent = R(m.guardado);
+  contar($('mmVal'), ant.mm ?? 0, m.guardado); ant.mm = m.guardado;
+  $('metaMes').classList.toggle('batida', metaM > 0 && m.guardado >= metaM && !REDUZ);
   if (metaM > 0) {
     $('mmOf').textContent = `de ${R(metaM)}`;
     $('mmBar').style.width = Math.max(0, Math.min(100, m.guardado / metaM * 100)) + '%';
@@ -536,7 +564,9 @@ function renderGasto() {
   const g = gastoHoje(), el = $('gastoHoje');
   el.hidden = !(g.orc > 0);
   if (!g.orc) return;
-  el.innerHTML = `<div class="row between"><span class="small mute">Pode gastar hoje</span><span class="small mute">${g.restam} ${g.restam === 1 ? 'dia' : 'dias'} até o fim do mês</span></div><b class="num ${g.sobra < 0 ? 'minus' : ''}">${esc(R(g.dia))}</b><div class="track"><i class="${g.sobra < 0 ? 'over' : ''}" style="width:${Math.min(100, g.gasto / g.orc * 100)}%"></i></div><p class="small mute" style="margin:8px 0 0">${g.sobra >= 0 ? `Sobram ${esc(R(g.sobra))} de ${esc(R(g.orc))} do dia a dia: ${esc(lista(g.nomes))}.` : `Você passou ${esc(R(-g.sobra))} do orçamento do dia a dia. Até o fim do mês, só o essencial.`}</p>`;
+  const dia0 = ant.dia ?? 0; ant.dia = g.dia;
+  el.innerHTML = `<div class="row between"><span class="small mute">Pode gastar hoje</span><span class="small mute">${g.restam} ${g.restam === 1 ? 'dia' : 'dias'} até o fim do mês</span></div><b class="num ${g.sobra < 0 ? 'minus' : ''}" id="gastoVal">${esc(R(g.dia))}</b><div class="track"><i class="${g.sobra < 0 ? 'over' : ''}" style="width:${Math.min(100, g.gasto / g.orc * 100)}%"></i></div><p class="small mute" style="margin:8px 0 0">${g.sobra >= 0 ? `Sobram ${esc(R(g.sobra))} de ${esc(R(g.orc))} do dia a dia: ${esc(lista(g.nomes))}.` : `Você passou ${esc(R(-g.sobra))} do orçamento do dia a dia. Até o fim do mês, só o essencial.`}</p>`;
+  contar($('gastoVal'), dia0, g.dia);
 }
 
 /* ================= modo discreto ================= */
@@ -611,13 +641,15 @@ function renderAll() { renderInicio(); renderMes(); renderMetas(); renderPlano()
 
 /* ================= rotas ================= */
 const VIEWS = ['inicio', 'mes', 'metas', 'plano', 'mais'];
+let viewAtual = null;
 function route() {
   if (location.hash === '#lancar') { history.replaceState(null, '', location.pathname + location.search + '#inicio'); setTimeout(() => openForm(null), 60); }
   const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'inicio';
   for (const x of VIEWS) $('v-' + x).classList.toggle('on', x === v);
   document.querySelectorAll('nav.tabs a').forEach(a => { a.classList.toggle('on', a.dataset.v === v); if (a.dataset.v === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   $('monthsel').hidden = v !== 'mes'; $('hello').hidden = v === 'mes';
-  if (v === 'inicio') drawCurve();
+  if (v !== viewAtual) { reanimar($('v-' + v), 'entrando', 1400); viewAtual = v; if (v === 'inicio') { drawCurve(true); ant.ring = null; drawRing(); } }
+  else if (v === 'inicio') drawCurve();
 }
 addEventListener('hashchange', () => { if (lerConfigDaUrl()) return; route(); scrollTo(0, 0); });
 $('mPrev').onclick = () => { sel = addM(sel, -1); renderMes(); };
@@ -690,6 +722,7 @@ $('lf').onsubmit = e => {
   const msg = celebrar(x, prev);
   show(false);
   if (!putEntry(id, x)) return;
+  vibrar(msg ? [30, 60, 30, 60, 60] : 18);
   toast(msg || (editId ? 'Lançamento atualizado.' : `${label(x)}: ${R2(x.valor)}`), prev ? () => putEntry(id, strip(prev)) : () => delEntry(id));
 };
 const strip = x => { const o = {...x}; delete o.id; return o; };
