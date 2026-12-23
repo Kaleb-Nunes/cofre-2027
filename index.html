@@ -72,13 +72,19 @@ header.top .in{max-width:720px;margin:0 auto;display:flex;align-items:center;gap
 .monthsel[hidden]{display:none}
 .monthsel button{width:44px;height:44px;border:0;border-radius:12px;background:var(--soft);font-size:20px}
 .monthsel span{min-width:92px;text-align:center;font-weight:700}
-.hello{margin-left:auto;font-size:14px;color:var(--mute)}
+.hello{margin-left:auto;font-size:14px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eye{width:44px;height:44px;border:0;border-radius:12px;background:var(--soft);display:grid;place-items:center;flex:none;color:var(--ink)}
+.eye svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.eye .off{display:none}.eye[aria-pressed=true] .on{display:none}.eye[aria-pressed=true] .off{display:block}
+body.privado .num:not(input),body.privado :is(.hero,.alerts,.steps,#gastoHoje p,#mmMsg,#mmOf,#planoNote,#scen,#scenNote,#custoLines,#rendaLines,#simText,#todo,.pot .small,.list li>span:first-child,#corridas,#contratoLabel,#cfgContrato,#goals .small){filter:blur(8px)}
+body.privado .sheet *{filter:none!important}
 #banner{padding:10px 0 0}
 </style>
 <header class="top"><div class="in">
   <span class="sync" id="sync" title="Sincronização"></span>
   <span class="brand">Cofre<span>2027</span></span>
   <span class="hello" id="hello"></span>
+  <button class="eye" id="btnPriv" aria-pressed="false" aria-label="Ocultar valores"><svg class="on" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="off" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7c1.9 0 3.6-.6 5-1.4M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button>
   <div class="monthsel" id="monthsel" hidden><button id="mPrev" aria-label="Mês anterior">‹</button><span id="mLabel" class="num">—</span><button id="mNext" aria-label="Próximo mês">›</button></div>
 </div></header>
 
@@ -122,6 +128,11 @@ header.top .in{max-width:720px;margin:0 auto;display:flex;align-items:center;gap
 .steps li:last-child{border-bottom:0}
 .chk{width:28px;height:28px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;font-size:14px;font-weight:700;background:transparent;padding:0}
 .chk.on{background:var(--ink);color:var(--bg)}
+.gasto b{display:block;font-size:clamp(30px,8vw,40px);font-weight:800;letter-spacing:-.03em;margin-top:4px}
+.wzdots{display:flex;gap:6px;margin:4px 0 6px;flex-wrap:wrap}
+.wzdots span{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--soft);color:var(--mute)}
+.wzdots span.on{background:var(--ink);color:var(--bg)}
+.itrow{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
 .pots{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .pot{background:var(--soft);border-radius:18px;padding:14px}
 .pot .v{font-size:23px;font-weight:700;letter-spacing:-.02em}
@@ -129,7 +140,7 @@ header.top .in{max-width:720px;margin:0 auto;display:flex;align-items:center;gap
 <section class="view" id="v-inicio">
   <div class="stack">
     <div class="card" id="installBar" hidden><div class="row between" style="gap:12px"><span><b>Instale o Cofre no celular</b><br><span class="small mute">Ícone na gaveta de apps, tela cheia e funciona sem internet.</span></span><button class="btn" id="btnInstallTop">Instalar</button></div></div>
-    <div class="card" id="setup" hidden style="border:2px solid var(--ink)"><h3>Falta configurar o Cofre</h3><p class="small" style="margin:8px 0 0">Toque no link de configuração que você recebeu, ou cole o link aqui. Ele preenche renda, contas, caixinhas e metas de uma vez.</p><form data-codigo class="row" style="margin-top:12px"><input class="inp" aria-label="Link de configuração" placeholder="Cole o link de configuração" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn" type="submit">Aplicar</button></form></div>
+    <div class="card" id="setup" hidden style="border:2px solid var(--ink)"><h3>Falta configurar o Cofre</h3><p class="small" style="margin:8px 0 0">Toque no link de configuração que você recebeu, ou cole o link aqui. Ele preenche renda, contas, caixinhas e metas de uma vez.</p><button class="btn" type="button" id="btnWizSetup" style="width:100%;margin-top:12px;min-height:52px">Configurar agora (2 minutos)</button><p class="small mute" style="margin:12px 0 0">Recebeu um link de configuração? Cole aqui:</p><form data-codigo class="row" style="margin-top:8px"><input class="inp" aria-label="Link de configuração" placeholder="Cole o link de configuração" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn" type="submit">Aplicar</button></form></div>
     <div class="hero">
       <div class="heroTop">
         <svg class="ring" id="ring" viewBox="0 0 240 240" role="img" aria-label="Meta de 2027"></svg>
@@ -148,6 +159,7 @@ header.top .in{max-width:720px;margin:0 auto;display:flex;align-items:center;gap
       <div class="bar"><i id="mmBar" style="width:0%"></i></div>
       <div class="small" id="mmMsg"></div>
     </div>
+    <div class="card gasto" id="gastoHoje" hidden></div>
     <div class="card"><h3>Alertas</h3><ul class="alerts" id="alerts"></ul></div>
     <div class="card"><h3 id="stepsTitle">Roteiro do mês</h3><ul class="steps" id="steps"></ul></div>
     <div><div class="row between" style="margin-bottom:10px"><h3>Onde está cada dinheiro</h3><button class="btn ghost sm" id="btnConferir">Conferir saldos</button></div><div class="pots" id="pots"></div></div>
@@ -259,7 +271,8 @@ header.top .in{max-width:720px;margin:0 auto;display:flex;align-items:center;gap
     <div class="card"><h3>Regras de ouro</h3><ol class="rules" id="rules"></ol></div>
     <div class="card"><h3>Onde fica cada caixinha</h3><ul class="list" id="ondeGuardar"></ul>
       <p class="small mute" style="margin:8px 0 0" id="notaCx" hidden></p></div>
-    <div class="card"><h3>Ajustes</h3><form class="form" id="ajustes" style="margin-top:12px"></form></div>
+    <div class="card"><div class="row between" style="gap:10px;flex-wrap:wrap"><h3>Ajustes</h3><button class="btn ghost sm" type="button" id="btnWizAjustes">Configuração guiada e contas</button></div><form class="form" id="ajustes" style="margin-top:12px"></form></div>
+    <div class="card"><div class="row between"><h3>Novidades</h3><span class="small mute" id="versao"></span></div><ul class="rules small" id="novidades"></ul></div>
     <div class="card"><h3>Seus dados</h3>
       <p class="small" style="margin:8px 0 0">Tudo fica guardado só neste celular, sem conta e sem servidor. Se o app for desinstalado ou os dados do Chrome forem apagados, só o backup traz tudo de volta.</p>
       <p class="small mute" id="lastBackup" style="margin:8px 0 0"></p>
@@ -348,6 +361,15 @@ nav.tabs a.on{color:var(--ink)}
       <div id="ffRows"></div>
       <label class="fl" for="ff-data">Data</label><input class="inp" type="date" id="ff-data">
       <button class="btn" type="submit" style="width:100%;margin-top:16px;min-height:52px">Lançar as marcadas</button>
+    </form>
+    <form id="wizf" hidden style="margin-top:10px">
+      <div id="wizBody"></div>
+      <div class="row" style="margin-top:18px"><button class="btn ghost" type="button" id="wzVoltar">Voltar</button><button class="btn" type="submit" id="wzOk" style="flex:1;min-height:52px">Continuar</button></div>
+    </form>
+    <form id="pwf" hidden style="margin-top:14px">
+      <p class="small" id="pwTxt" style="margin:0 0 10px"></p>
+      <input class="inp" type="password" id="pwIn" aria-label="Senha do backup" placeholder="Senha">
+      <button class="btn" type="submit" id="pwOk" style="width:100%;margin-top:14px;min-height:52px">OK</button>
     </form>
     <form id="impf" hidden style="margin-top:14px">
       <div id="impTxt" class="small"></div>

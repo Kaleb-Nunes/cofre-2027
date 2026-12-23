@@ -62,7 +62,7 @@ const DEF = {
   entradas: [],
   ajuda: {valor: 0},
   empresa: {fixo: 0, inss: 0, das: 0},
-  renda: {r1: 0, r1Mes1: 0, r2Hora: 0, r2HorasDia: 0, r2Mes1: 0, dias: [20, 18, 22, 21, 20, 21, 22, 22, 21, 20, 20, 23], ultimoMes: 12, fim: ''},
+  renda: {r1: 0, r1Mes1: 0, r2Hora: 0, r2HorasDia: 0, r2Mes1: 0, r2Fixo: 0, dias: [20, 18, 22, 21, 20, 21, 22, 22, 21, 20, 20, 23], ultimoMes: 12, fim: ''},
   ini: {reserva: 0, trancado: 0, saude: 0, carro: 0, dividas: 0},
   trancados: [],
   metas: {saude: 0, dividas: 0, caixinha: 0, casa: 0, carro: 0},
@@ -71,6 +71,15 @@ const DEF = {
   pendencias: [], feitos: {}, checks: {}
 };
 const SAVE = ['reserva', 'trancado'];
+const VERSAO = '1.1.0';
+const NOVIDADES = [
+  'Configuração guiada: qualquer pessoa monta o Cofre em 2 minutos, sem link.',
+  'Contas do mês editáveis: adicione, renomeie ou remova sem perder os lançamentos.',
+  '"Pode gastar hoje": quanto do dia a dia ainda cabe por dia até o fim do mês.',
+  'Modo discreto: o olho no topo esconde todos os valores.',
+  'Backup com senha (AES-256): o arquivo no Drive ou no WhatsApp fica ilegível sem ela.',
+  'Renda extra por mês (PJ, freela) para quem não ganha por hora.'
+];
 const KEY = 'cofre2027:dados';
 
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -91,8 +100,8 @@ const grupoDe = id => (cats().find(c => c.id === id) || {grupo: 'fora'}).grupo;
 const somaGrupo = g => cfg.itens.filter(i => i.grupo === g).reduce((s, i) => s + (+i.valor || 0), 0);
 const custoEssencial = () => cfg.itens.reduce((s, i) => s + (+i.valor || 0), 0);
 const metaReserva = () => custoEssencial() * cfg.mesesReserva;
-const temRenda = () => cfg.renda.r1 > 0 || cfg.renda.r2Hora > 0 || cfg.renda.r2Mes1 > 0;
-const temR2 = () => cfg.renda.r2Hora > 0 || cfg.renda.r2Mes1 > 0;
+const temR2 = () => cfg.renda.r2Hora > 0 || cfg.renda.r2Mes1 > 0 || cfg.renda.r2Fixo > 0;
+const temRenda = () => cfg.renda.r1 > 0 || temR2();
 const configurado = () => cfg.metaMensal > 0 || custoEssencial() > 0 || temRenda();
 const mi27 = d => d.getFullYear() === ANO ? d.getMonth() : (d.getFullYear() > ANO ? 11 : 0);
 const orcItem = (it, mi) => mi < 0 ? 0 : (mi === 0 && it.id === cfg.mes1.itemZerado ? 0 : (+it.valor || 0));
@@ -100,7 +109,8 @@ const orcItem = (it, mi) => mi < 0 ? 0 : (mi === 0 && it.id === cfg.mes1.itemZer
 function plano(m) {
   const r = cfg.renda, e = cfg.empresa;
   const seg = m === 0 && r.r1Mes1 ? r.r1Mes1 : r.r1;
-  const maz = m === 0 ? (r.r2Mes1 || 0) : (m <= r.ultimoMes ? (r.dias[m - 1] || 0) * r.r2HorasDia * r.r2Hora : 0);
+  const r2mes = i => r.r2Hora > 0 ? (r.dias[i] || 0) * r.r2HorasDia * r.r2Hora : (+r.r2Fixo || 0);
+  const maz = m === 0 ? (r.r2Mes1 || (r.ultimoMes >= 1 ? +r.r2Fixo || 0 : 0)) : (m <= r.ultimoMes ? r2mes(m - 1) : 0);
   const emp = e.fixo + (maz > 0 ? maz * e.das + e.inss : 0);
   const aporte = m === 0 ? (+cfg.mes1.aporteValor || 0) : 0;
   const custo = cfg.itens.reduce((s, it) => s + orcItem(it, m), 0) + aporte + emp;
@@ -323,6 +333,7 @@ function passos() {
 
 function renderInicio() {
   $('setup').hidden = configurado();
+  renderGasto(); aplicarPrivado();
   renderHero();
   const t = TODAY(), cur = first(t), ref = cur < JAN ? JAN : cur, m = mes(ref), metaM = metaDoMes(ref), nm = MESES[ref.getMonth()];
   $('hello').textContent = cur < JAN ? `Faltam ${dias(JAN, t)} dias para ${ANO}` : `${cap(nm)} de ${ANO}`;
@@ -469,7 +480,7 @@ function renderPlano() {
   $('custoTot').textContent = `${R(ce)}/mês`;
   const E = [];
   if (cfg.renda.r1 > 0) E.push([`${N().r1} (dia 1)`, R(cfg.renda.r1), cfg.renda.r1Mes1 && cfg.renda.r1Mes1 !== cfg.renda.r1 ? `Janeiro: ${R(cfg.renda.r1Mes1)}` : 'Salário']);
-  if (temR2()) E.push([`${N().r2} (dia 10)`, `≈ ${R((PL[1] || PL[0]).maz)}`, `Horas do mês anterior × ${cfg.renda.r2HorasDia}h × ${R2(cfg.renda.r2Hora)}${cfg.renda.r2Mes1 ? `. Janeiro: ${R2(cfg.renda.r2Mes1)}` : ''}`]);
+  if (temR2()) E.push([`${N().r2} (dia 10)`, cfg.renda.r2Hora > 0 ? `≈ ${R((PL[1] || PL[0]).maz)}` : R(cfg.renda.r2Fixo), cfg.renda.r2Hora > 0 ? `Horas do mês anterior × ${cfg.renda.r2HorasDia}h × ${R2(cfg.renda.r2Hora)}${cfg.renda.r2Mes1 ? `. Janeiro: ${R2(cfg.renda.r2Mes1)}` : ''}` : 'Estimativa por mês']);
   for (const e of (cfg.entradas || [])) E.push([e.nome, e.valor ? R(e.valor) : 'variável', e.nota || '']);
   $('rendaLines').innerHTML = E.length ? E.map(([a, b, c]) => `<li class="s"><span>${esc(a)}<br><span class="small mute">${esc(c)}</span></span><span class="num" style="font-weight:600">${esc(b)}</span></li>`).join('') : '<li class="s small mute"><span>Sem renda cadastrada.</span><span></span></li>';
 }
@@ -504,9 +515,97 @@ function renderMais() {
   cfg.itens.forEach(i => vals['i-' + i.id] = i.valor);
   for (const k in vals) { const el = $(k); if (el && document.activeElement !== el) el.value = String(vals[k] ?? 0).replace('.', ','); }
   if (document.activeElement !== $('a-nome')) $('a-nome').value = cfg.nome || '';
+  $('versao').textContent = `Versão ${VERSAO}`;
+  $('novidades').innerHTML = NOVIDADES.map(t => `<li>${esc(t)}</li>`).join('');
   $('lastBackup').textContent = meta.lastBackup ? `Último backup: ${new Date(meta.lastBackup).toLocaleDateString('pt-BR')}.` : 'Nenhum backup feito ainda.';
   renderInstall();
 }
+
+
+/* ================= pode gastar hoje ================= */
+function gastoHoje() {
+  const t = TODAY(), cur = first(t), mi = mi27(cur), m = mes(cur);
+  const vars = cfg.itens.filter(i => !i.fixa && orcItem(i, mi) > 0);
+  const orc = vars.reduce((s, i) => s + orcItem(i, mi), 0);
+  const gasto = vars.reduce((s, i) => s + (m.pago[i.id] || 0), 0) + (m.pago.fora || 0);
+  const ultimo = new Date(cur.getFullYear(), cur.getMonth() + 1, 0).getDate(), restam = ultimo - t.getDate() + 1;
+  const sobra = orc - gasto;
+  return {orc, gasto, sobra, restam, dia: Math.max(0, sobra) / restam, nomes: vars.map(i => i.curto || i.nome)};
+}
+function renderGasto() {
+  const g = gastoHoje(), el = $('gastoHoje');
+  el.hidden = !(g.orc > 0);
+  if (!g.orc) return;
+  el.innerHTML = `<div class="row between"><span class="small mute">Pode gastar hoje</span><span class="small mute">${g.restam} ${g.restam === 1 ? 'dia' : 'dias'} até o fim do mês</span></div><b class="num ${g.sobra < 0 ? 'minus' : ''}">${esc(R(g.dia))}</b><div class="track"><i class="${g.sobra < 0 ? 'over' : ''}" style="width:${Math.min(100, g.gasto / g.orc * 100)}%"></i></div><p class="small mute" style="margin:8px 0 0">${g.sobra >= 0 ? `Sobram ${esc(R(g.sobra))} de ${esc(R(g.orc))} do dia a dia: ${esc(lista(g.nomes))}.` : `Você passou ${esc(R(-g.sobra))} do orçamento do dia a dia. Até o fim do mês, só o essencial.`}</p>`;
+}
+
+/* ================= modo discreto ================= */
+function aplicarPrivado() { document.body.classList.toggle('privado', !!meta.privado); $('btnPriv').setAttribute('aria-pressed', String(!!meta.privado)); $('btnPriv').setAttribute('aria-label', meta.privado ? 'Mostrar valores' : 'Ocultar valores'); }
+$('btnPriv').onclick = () => { meta.privado = !meta.privado; persist(); aplicarPrivado(); toast(meta.privado ? 'Valores ocultos. Toque no olho para mostrar.' : 'Valores visíveis.'); };
+
+/* ================= configuração guiada ================= */
+let wz = null;
+const GRUPO_OPTS = () => ['casa', 'saude', 'pessoal', 'carro'].map(g => [g, cfg.grupos[g] || g]);
+function abrirWizard() {
+  wz = {passo: 0, d: {
+    nome: cfg.nome || '', metaMensal: cfg.metaMensal || '', metaAno: cfg.metaAno || '', banco: N().banco === 'banco' ? '' : N().banco,
+    r1Nome: N().r1, r1: cfg.renda.r1 || '', r2Nome: N().r2, r2: cfg.renda.r2Fixo || '', r2Hora: cfg.renda.r2Hora > 0, ultimoMes: cfg.renda.ultimoMes,
+    itens: cfg.itens.map(i => ({...i, _orig: i.nome})), reserva: cfg.ini.reserva || '', trancado: cfg.ini.trancado || '', meses: cfg.mesesReserva
+  }};
+  mode('wizf', 'Configurar o Cofre'); renderWiz(); show(true);
+}
+const PASSOS = ['Você', 'Renda', 'Contas do mês', 'O que já tem'];
+function campo(id, rot, val, opt) { opt = opt || {}; return `<div><label class="fl" for="${id}">${esc(rot)}</label><input class="inp${opt.num ? ' num' : ''}" id="${id}" ${opt.num ? 'inputmode="decimal"' : 'autocomplete="off"'} value="${esc(String(val ?? '').replace('.', ','))}" placeholder="${esc(opt.ph || '')}"></div>`; }
+function renderWiz() {
+  const d = wz.d, p = wz.passo;
+  let h = `<div class="wzdots">${PASSOS.map((n, i) => `<span class="${i <= p ? 'on' : ''}">${esc(n)}</span>`).join('')}</div>`;
+  if (p === 0) h += campo('wz-nome', 'Seu nome', d.nome, {ph: 'Como o app chama você'}) + campo('wz-meta', 'Meta: guardar por mês, no mínimo', d.metaMensal, {num: 1, ph: '3.000'}) + campo('wz-ano', 'Meta do ano: quanto quer ter guardado', d.metaAno, {num: 1, ph: '20.000'}) + campo('wz-banco', 'Seu banco', d.banco, {ph: 'Nubank, Inter, Itaú...'});
+  if (p === 1) {
+    h += campo('wz-r1n', 'Nome da renda fixa', d.r1Nome, {ph: 'Salário'}) + campo('wz-r1', 'Quanto cai por mês', d.r1, {num: 1, ph: '3.100'});
+    if (d.r2Hora) h += `<p class="small mute" style="margin:14px 0 0">A renda de ${esc(d.r2Nome)} é calculada por hora trabalhada e dias úteis (veio do seu link). Ela continua como está.</p>`;
+    else h += campo('wz-r2n', 'Outra renda (PJ, freela, extra)', d.r2Nome, {ph: 'Renda extra'}) + campo('wz-r2', 'Quanto entra por mês, em média', d.r2, {num: 1, ph: '0'}) + `<div><label class="fl" for="wz-ult">Essa renda vai até</label><select class="inp" id="wz-ult">${['Já acabou'].concat(MESES.map((m, i) => i === 11 ? 'O ano todo' : `Até ${m}`)).map((t, i) => `<option value="${i}" ${+d.ultimoMes === i ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`;
+  }
+  if (p === 2) {
+    h += `<p class="small mute" style="margin:10px 0 4px">Marque "fixa" no que sai igual todo mês (aluguel, internet). O resto entra no "Pode gastar hoje".</p><div id="wzItens">` + d.itens.map((it, k) => `<div class="itrow" data-k="${k}"><input class="inp" data-f="nome" aria-label="Nome da conta" value="${esc(it.nome)}" placeholder="Nome da conta"><input class="inp num" data-f="valor" inputmode="decimal" aria-label="Valor por mês" value="${esc(String(it.valor ?? '').replace('.', ','))}" placeholder="R$"><div class="row" style="grid-column:1/-1;gap:8px;flex-wrap:wrap"><select class="inp" data-f="grupo" aria-label="Grupo" style="width:auto;min-height:40px">${GRUPO_OPTS().map(([g, n]) => `<option value="${g}" ${it.grupo === g ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select><label class="small row" style="gap:6px"><input type="checkbox" data-f="fixa" ${it.fixa ? 'checked' : ''} style="width:20px;height:20px;accent-color:#111"> fixa</label><button type="button" class="btn ghost sm" data-del="${k}" style="margin-left:auto">Remover</button></div></div>`).join('') + `</div><button type="button" class="btn ghost sm" id="wzAdd" style="margin-top:12px">+ Adicionar conta</button>`;
+  }
+  if (p === 3) {
+    const tot = d.itens.reduce((s, i) => s + (num(i.valor) || 0), 0), renda = (num(d.r1) || 0) + (d.r2Hora ? 0 : (num(d.r2) || 0));
+    h += campo('wz-res', 'Reserva aberta hoje (saque na hora)', d.reserva, {num: 1, ph: '0'}) + campo('wz-trn', 'Dinheiro trancado hoje (com vencimento)', d.trancado, {num: 1, ph: '0'}) + campo('wz-mes', 'Meses de reserva que você quer ter', d.meses, {num: 1, ph: '6'});
+    h += `<div class="card" style="margin-top:16px"><div class="row between"><span>Custo de vida</span><b class="num">${esc(R(tot))}/mês</b></div>${renda ? `<div class="row between" style="margin-top:6px"><span>Sobra estimada</span><b class="num ${renda - tot < 0 ? 'minus' : 'plus'}">${esc(R(renda - tot))}/mês</b></div>` : ''}</div>`;
+  }
+  $('wizBody').innerHTML = h;
+  $('wzVoltar').hidden = p === 0;
+  $('wzOk').textContent = p === PASSOS.length - 1 ? 'Concluir' : 'Continuar';
+  if (p === 2) {
+    $('wzItens').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { lerPasso(); wz.d.itens.splice(+b.dataset.del, 1); renderWiz(); });
+    $('wzAdd').onclick = () => { lerPasso(); wz.d.itens.push({nome: '', valor: '', grupo: 'casa', fixa: false, _novo: true}); renderWiz(); const ins = $('wzItens').querySelectorAll('[data-f=nome]'); ins[ins.length - 1].focus(); };
+  }
+}
+function lerPasso() {
+  const d = wz.d, v = id => $(id) ? $(id).value : undefined;
+  if (wz.passo === 0) { d.nome = v('wz-nome'); d.metaMensal = v('wz-meta'); d.metaAno = v('wz-ano'); d.banco = v('wz-banco'); }
+  if (wz.passo === 1) { d.r1Nome = v('wz-r1n'); d.r1 = v('wz-r1'); if (!d.r2Hora) { d.r2Nome = v('wz-r2n'); d.r2 = v('wz-r2'); d.ultimoMes = +v('wz-ult'); } }
+  if (wz.passo === 2) $('wzItens').querySelectorAll('.itrow').forEach(row => { const it = d.itens[+row.dataset.k]; row.querySelectorAll('[data-f]').forEach(el => { it[el.dataset.f] = el.type === 'checkbox' ? el.checked : el.value; }); });
+  if (wz.passo === 3) { d.reserva = v('wz-res'); d.trancado = v('wz-trn'); d.meses = v('wz-mes'); }
+}
+function concluirWiz() {
+  const d = wz.d, n = x => { const y = num(x); return isNaN(y) ? 0 : y; };
+  const usados = new Set(d.itens.filter(i => i.id && !i._novo).map(i => i.id));
+  const slug = t => { const b = String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'conta'; let id = b, k = 2; while (usados.has(id) || ['empresa', 'fora'].includes(id)) id = `${b}-${k++}`; usados.add(id); return id; };
+  const itens = d.itens.filter(i => String(i.nome || '').trim()).map(i => { const nome = String(i.nome).trim(); const curto = i.curto && nome === i._orig ? i.curto : nome.split(/[\s:(]/)[0]; const o = {...i, id: i.id && !i._novo ? i.id : slug(nome), nome, curto, valor: n(i.valor), fixa: !!i.fixa}; delete o._orig; delete o._novo; return o; });
+  const r1n = String(d.r1Nome || '').trim() || 'Salário', r2n = String(d.r2Nome || '').trim() || 'Renda extra', ult = +d.ultimoMes;
+  const renda = {...cfg.renda, r1: n(d.r1), r1Mes1: cfg.renda.r1Mes1 && n(d.r1) === cfg.renda.r1 ? cfg.renda.r1Mes1 : 0};
+  if (!d.r2Hora) Object.assign(renda, {r2Fixo: n(d.r2), r2Mes1: 0, ultimoMes: ult, fim: ult >= 1 && ult < 12 ? iso(new Date(ANO, ult, 0)) : ''});
+  const ok = saveCfg({nome: String(d.nome || '').trim(), metaMensal: n(d.metaMensal), metaAno: n(d.metaAno), mesesReserva: Math.max(1, Math.round(n(d.meses) || 6)),
+    nomes: {...cfg.nomes, banco: String(d.banco || '').trim() || 'banco', r1: r1n, r2: d.r2Hora ? cfg.nomes.r2 : r2n},
+    fontes: cfg.fontes.map(f => f.id === 'r1' ? {...f, nome: r1n} : f.id === 'r2' && !d.r2Hora ? {...f, nome: r2n} : f),
+    renda, ini: {...cfg.ini, reserva: n(d.reserva), trancado: n(d.trancado)}, itens});
+  wz = null; show(false);
+  if (ok) toast(`Pronto${cfg.nome ? ', ' + cfg.nome : ''}. Tudo recalculado.`);
+}
+$('wizf').onsubmit = e => { e.preventDefault(); lerPasso(); if (wz.passo < PASSOS.length - 1) { wz.passo++; renderWiz(); $('sheet').scrollTop = 0; } else concluirWiz(); };
+$('wzVoltar').onclick = () => { lerPasso(); wz.passo = Math.max(0, wz.passo - 1); renderWiz(); };
+$('btnWizSetup').onclick = abrirWizard; $('btnWizAjustes').onclick = abrirWizard;
 
 function renderAll() { renderInicio(); renderMes(); renderMetas(); renderPlano(); renderMais(); }
 
@@ -555,7 +654,7 @@ function opts() {
 }
 document.querySelectorAll('#tipoSeg button').forEach(b => b.onclick = () => { fTipo = b.dataset.t; opts(); });
 function renderMotivos() { $('motivos').innerHTML = (cfg.motivos || []).map(m => `<button type="button" class="chip" data-m="${esc(m)}">${esc(m)}</button>`).join(''); $('motivos').querySelectorAll('[data-m]').forEach(b => b.onclick = () => { $('f-motivo').value = b.dataset.m; }); }
-function mode(which, title) { for (const id of ['lf', 'cf', 'ff', 'impf']) $(id).hidden = id !== which; $('shTitle').textContent = title; }
+function mode(which, title) { for (const id of ['lf', 'cf', 'ff', 'impf', 'wizf', 'pwf']) $(id).hidden = id !== which; $('shTitle').textContent = title; }
 function openForm(pre, isEdit) {
   mode('lf', isEdit ? 'Editar lançamento' : 'Novo lançamento');
   renderMotivos();
@@ -637,27 +736,53 @@ function baixar(nome, texto, tipo) { const b = new Blob([texto], {type: tipo}); 
 const csv = () => ['data;tipo;origem/destino;valor;motivo;observacao'].concat(entries.slice().reverse().map(x => [x.data, x.tipo, x.fonte ? fonteNome(x.fonte) : x.cat ? (cats().find(c => c.id === x.cat) || {curto: x.cat}).curto : x.pote ? potNome(x.pote) : '', String(x.valor).replace('.', ','), x.motivo || '', x.nota || ''].map(v => `"${String(v).replace(/"/g, '""')}"`).join(';'))).join('\n');
 $('btnCsv').onclick = () => baixar(`cofre-${ANO}-lancamentos.csv`, '\ufeff' + csv(), 'text/csv;charset=utf-8');
 $('btnCopy').onclick = async () => { try { await navigator.clipboard.writeText(csv()); toast('Lançamentos copiados.'); } catch (e) { toast('Não deu para copiar aqui.'); } };
-$('btnBackup').onclick = async () => {
-  const nome = `cofre-${ANO}-backup-${iso(TODAY())}.json`, txt = JSON.stringify({app: 'cofre-2027', v: 1, exportadoEm: new Date().toISOString(), cfg, entries});
+const te = new TextEncoder();
+const u64 = buf => { const b = new Uint8Array(buf); let t = ''; for (let i = 0; i < b.length; i += 0x8000) t += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const d64 = s => Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+async function chaveDe(senha, salt, it) { const base = await crypto.subtle.importKey('raw', te.encode(senha), 'PBKDF2', false, ['deriveKey']); return crypto.subtle.deriveKey({name: 'PBKDF2', salt, iterations: it, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']); }
+let pwAcao = null;
+function pedirSenha(titulo, texto, botao, novo, acao) { mode('pwf', titulo); $('pwTxt').textContent = texto; $('pwOk').textContent = botao; $('pwIn').value = ''; $('pwIn').autocomplete = novo ? 'new-password' : 'current-password'; pwAcao = acao; show(true); setTimeout(() => $('pwIn').focus(), 280); }
+$('pwf').onsubmit = e => { e.preventDefault(); const v = $('pwIn').value; $('pwIn').value = ''; show(false); const a = pwAcao; pwAcao = null; if (a) a(v); };
+$('btnBackup').onclick = () => pedirSenha('Salvar backup', 'Crie uma senha para proteger o arquivo. É o recomendado, porque ele vai para o Drive ou para o WhatsApp. Sem a senha, ninguém abre, nem você: guarde-a bem. Deixe em branco para salvar sem senha.', 'Salvar backup', true, salvarBackup);
+async function salvarBackup(senha) {
+  const nome = `cofre-${ANO}-backup-${iso(TODAY())}.json`, agora = new Date().toISOString();
+  let txt = JSON.stringify({app: 'cofre-2027', v: 2, exportadoEm: agora, cfg, entries});
+  try {
+    if (senha) {
+      const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), it = 310000;
+      const ct = await crypto.subtle.encrypt({name: 'AES-GCM', iv}, await chaveDe(senha, salt, it), te.encode(txt));
+      txt = JSON.stringify({app: 'cofre-2027', v: 2, protegido: true, exportadoEm: agora, kdf: 'PBKDF2-SHA256', it, salt: u64(salt), iv: u64(iv), ct: u64(ct)});
+    }
+  } catch (e) { toast('Não deu para proteger o backup neste aparelho.'); return; }
   try {
     const file = new File([txt], nome, {type: 'application/json'});
-    if (navigator.canShare && navigator.canShare({files: [file]})) { await navigator.share({files: [file], title: 'Backup do Cofre'}); marcarBackup(); return; }
+    if (navigator.canShare && navigator.canShare({files: [file]})) { await navigator.share({files: [file], title: 'Backup do Cofre'}); marcarBackup(!!senha); return; }
   } catch (e) { if (e && e.name === 'AbortError') return; }
-  baixar(nome, txt, 'application/json'); marcarBackup();
-};
-function marcarBackup() { meta.lastBackup = new Date().toISOString(); persist(); renderAll(); toast('Backup salvo. Guarde o arquivo no Drive ou no WhatsApp.'); }
+  baixar(nome, txt, 'application/json'); marcarBackup(!!senha);
+}
+function marcarBackup(prot) { meta.lastBackup = new Date().toISOString(); persist(); renderAll(); toast(prot ? 'Backup protegido salvo. Guarde o arquivo no Drive e a senha na cabeça.' : 'Backup salvo. Guarde o arquivo no Drive ou no WhatsApp.'); }
 $('btnRestore').onclick = () => $('fileRestore').click();
+function restaurar(o) {
+  if (!o || o.app !== 'cofre-2027' || !isObj(o.cfg) || !Array.isArray(o.entries)) { toast('Esse arquivo não é um backup do Cofre.'); return; }
+  pedirImport(`Restaurar o backup de ${o.exportadoEm ? new Date(o.exportadoEm).toLocaleDateString('pt-BR') : 'data desconhecida'}? Ele tem ${o.entries.length} lançamentos e substitui o que está no app agora.`, 'Restaurar', () => {
+    const antes = {cfg, entries};
+    cfg = migrar(merge(DEF, o.cfg)); entries = sortE(o.entries.filter(x => x && typeof x.id === 'string' && typeof x.valor === 'number'));
+    if (persist()) { renderAll(); toast('Backup restaurado.', () => { cfg = antes.cfg; entries = antes.entries; persist(); renderAll(); }); }
+  });
+}
 $('fileRestore').onchange = () => {
   const f = $('fileRestore').files[0]; $('fileRestore').value = '';
   if (!f) return;
   f.text().then(txt => {
     let o; try { o = JSON.parse(txt); } catch (e) { toast('Esse arquivo não é um backup do Cofre.'); return; }
-    if (!o || o.app !== 'cofre-2027' || !isObj(o.cfg) || !Array.isArray(o.entries)) { toast('Esse arquivo não é um backup do Cofre.'); return; }
-    pedirImport(`Restaurar o backup de ${o.exportadoEm ? new Date(o.exportadoEm).toLocaleDateString('pt-BR') : 'data desconhecida'}? Ele tem ${o.entries.length} lançamentos e substitui o que está no app agora.`, 'Restaurar', () => {
-      const antes = {cfg, entries};
-      cfg = merge(DEF, o.cfg); entries = sortE(o.entries.filter(x => x && typeof x.id === 'string' && typeof x.valor === 'number'));
-      if (persist()) { renderAll(); toast('Backup restaurado.', () => { cfg = antes.cfg; entries = antes.entries; persist(); renderAll(); }); }
-    });
+    if (o && o.app === 'cofre-2027' && o.protegido) {
+      pedirSenha('Backup protegido', 'Digite a senha que você criou ao salvar este backup.', 'Abrir backup', false, async senha => {
+        try { const pt = await crypto.subtle.decrypt({name: 'AES-GCM', iv: d64(o.iv)}, await chaveDe(senha, d64(o.salt), o.it || 310000), d64(o.ct)); restaurar(JSON.parse(new TextDecoder().decode(pt))); }
+        catch (e) { toast('Senha errada. O backup continua protegido.'); }
+      });
+      return;
+    }
+    restaurar(o);
   });
 };
 let impAcao = null;
@@ -708,18 +833,25 @@ const sortE = a => a.sort((p, q) => (q.data || '').localeCompare(p.data || '') |
 let pediuPersist = false;
 function persist() {
   try {
-    localStorage.setItem(KEY, JSON.stringify({v: 1, cfg, entries, meta}));
+    localStorage.setItem(KEY, JSON.stringify({v: 2, app: VERSAO, cfg, entries, meta}));
     if (!pediuPersist && navigator.storage && navigator.storage.persist) { pediuPersist = true; navigator.storage.persist().catch(() => {}); }
     setSync('ok', '');
     return true;
   } catch (e) { setSync('bad', 'Não consegui salvar neste aparelho. Libere espaço e tente de novo.'); toast('Não salvou. Tente de novo.'); return false; }
+}
+/* migrações de esquema: cada versão nova do formato ganha um passo aqui */
+function migrar(c) {
+  if (!Array.isArray(c.itens)) c.itens = DEF.itens.map(i => ({...i}));
+  c.itens = c.itens.map(i => ({...i, valor: +i.valor || 0, curto: i.curto || String(i.nome || '').split(/[\s:(]/)[0]}));
+  if (c.renda && c.renda.r2Fixo == null) c.renda.r2Fixo = 0;
+  return c;
 }
 function load() {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) { setSync('ok', ''); return; }
     const o = JSON.parse(raw);
-    cfg = merge(DEF, o.cfg || {}); entries = sortE(Array.isArray(o.entries) ? o.entries : []); meta = isObj(o.meta) ? o.meta : {};
+    cfg = migrar(merge(DEF, o.cfg || {})); entries = sortE(Array.isArray(o.entries) ? o.entries : []); meta = isObj(o.meta) ? o.meta : {};
     setSync('ok', '');
   } catch (e) { setSync('bad', 'Não consegui ler os dados salvos neste aparelho.'); }
 }
